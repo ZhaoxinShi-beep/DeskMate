@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "deskmate": {
+      "command": "python3",
+      "args": [
+        "./core/server/mcp_server.py"
+      ],
+      "cwd": ".",
+      "startup_timeout_sec": 10,
+      "tool_timeout_sec": 120,
+      "env": {
+        "DESKMATE_HOST": "127.0.0.1",
+        "DESKMATE_PORT": "17891",
+        "DESKMATE_CODEX_PORT": "17891",
+        "DESKMATE_PLATFORM": "codex"
+      }
+    }
+  }
+}

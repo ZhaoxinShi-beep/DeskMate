@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeskMate · 桌伴 — AI Agent 桌面伙伴</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    /* Zero-FOUC critical boot rules: hide Studio chrome from byte 0 before styles.css/api.js finish loading! */
+    html.boot-compact .top-bar,
+    html.boot-compact .control-dock,
+    html.boot-compact .hud-hint,
+    html.boot-desktop .top-bar,
+    html.boot-desktop .control-dock,
+    html.boot-desktop .hud-hint,
+    html.boot-desktop .exit-widget-btn,
+    html.boot-desktop .api-modal,
+    html.boot-desktop .drop-action-card,
+    html.boot-desktop .right-dock {
+      display: none !important;
+    }
+    html.boot-desktop,
+    html.boot-desktop body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #141824;
+    }
+    /* Keep desktop window surface completely clean until api.js finishes hydrating desktop-app! */
+    html.boot-desktop body:not(.desktop-app) {
+      opacity: 0 !important;
+      visibility: hidden !important;
+    }
+    html.boot-desktop body.desktop-app {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.16s ease-out;
+    }
+    html.boot-desktop .app-shell {
+      padding: 0;
+      margin: 0;
+      max-width: none;
+      width: 100vw;
+      height: 100vh;
+    }
+    html.boot-desktop .stage-card {
+      width: 100vw;
+      height: 100vh;
+      max-height: none;
+      border-radius: 16px;
+    }
+    /* Re-enable right-dock & file-drop action card smoothly once body.desktop-app is hydrated by api.js */
+    html.boot-desktop body.desktop-app .right-dock,
+    html.boot-desktop body.desktop-app .drop-action-card {
+      display: flex !important;
+    }
+  </style>
+  <script>
+    (function () {
+      var q = location.search || '';
+      var root = document.documentElement;
+      if (/[?&]onboarding=1\b/.test(q)) root.classList.add('boot-onboarding');
+      if (/[?&]compact=(1|true)\b/.test(q)) root.classList.add('boot-compact');
+      if (/[?&]embed=(1|true)\b/.test(q)) root.classList.add('boot-compact', 'boot-embed');
+      if (/[?&]desktop=(1|true)\b/.test(q)) {
+        root.classList.add('boot-desktop', 'boot-compact');
+      }
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Studio Header (Browser Studio Mode) -->
+    <header class="top-bar">
+      <div class="brand">
+        <img class="brand-avatar" src="reference.jpg" alt="DeskMate" />
+        <div>
+          <div class="brand-title">
+            DeskMate · 桌伴
+            <span class="brand-tag">Open Source v3.4</span>
+            <span id="hub-status-pill" class="brand-tag" style="background:#e2e8f0">⚪ 离线预览</span>
+          </div>
+          <div class="brand-sub">工作模式 × 萌宠贪吃蛇双模式 · 多角色多场景 · 真实多会话云朵 · Antigravity 桌面伙伴</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-mode-toggle" class="pill-btn primary">🐍 萌宠贪吃蛇 (M)</button>
+        <button id="btn-open-onboarding" class="pill-btn">✨ 欢迎引导 / 换装</button>
+        <button id="btn-demo" class="pill-btn">🎬 自动演示</button>
+        <button id="btn-sfx" class="pill-btn active">🔊 音效开</button>
+        <button id="btn-widget-mode" class="pill-btn">🪟 挂件视图 (W)</button>
+        <button id="btn-api-modal" class="pill-btn">🔌 接口文档</button>
+      </div>
+    </header>
+
+    <!-- Main Interactive Stage -->
+    <main class="stage-card">
+      <canvas id="avatar-canvas"></canvas>
+      <canvas id="snake-canvas" aria-label="萌宠贪吃蛇游戏画布"></canvas>
+
+      <!-- DeskMate Exclusive: Ambient Background AI Agent Pill (always live in Snake Mode!) -->
+      <button id="snake-work-alert" class="snake-work-alert" type="button" title="实时同步后台 AI Agent 进度 · 点击一键切回工位">
+        <span class="swa-dot"></span>
+        <span id="snake-work-alert-text">AI 待命中 · 点此回工位</span>
+      </button>
+
+      <!-- Pet Snake Top-Right Compact HUD (Score / Length / Best / Pause Button) -->
+      <div id="snake-hud" class="snake-hud" aria-label="游戏状态栏">
+        <div class="sh-metric" title="当前得分">
+          <span class="sh-lbl">得分</span>
+          <b id="sh-score">0</b>
+        </div>
+        <div class="sh-metric" title="萌宠长度">
+          <span class="sh-lbl">长度</span>
+          <b id="sh-len">12</b>
+        </div>
+        <div class="sh-metric" title="当前难度最高纪录">
+          <span class="sh-lbl">最高</span>
+          <b id="sh-best">0</b>
+        </div>
+        <button id="snake-btn-pause" type="button" class="sh-pause-btn" title="按空格键暂停并调出游戏控制面板">⏸ 空格设置</button>
+      </div>
+
+      <!-- Pet Snake Title / Start Overlay -->
+      <div id="snake-start-overlay" class="snake-overlay snake-start-overlay">
+        <div class="snake-start-card">
+          <div class="ssc-badge">✨ DeskMate 原创萌宠玩法</div>
+          <div class="ssc-title">🐾 萌宠贪吃蛇</div>
+          <div class="ssc-sub">鼠标 360° 引导 · <b>左键</b>脱尾投弹炸墙并萌叫 · <b>右键/Shift</b> 加速 · <kbd>空格</kbd> 暂停设置</div>
+          <div class="ssc-features">
+            <span>🧱 坦克式砖墙迷宫</span>
+            <span>💣 脱尾爆破寻宝</span>
+            <span>⚡ 磁铁/护盾/疾风/双倍</span>
+            <span>🪄 穿墙/冰冻/彩虹/瘦身</span>
+          </div>
+          <div class="ssc-actions">
+            <button id="snake-start-btn" type="button" class="snake-btn primary">▶ 开始游戏</button>
+            <button id="snake-start-settings-btn" type="button" class="snake-btn">⚙️ 皮肤 / 场景 / 难度</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spacebar Pause & Full Game Settings Control Panel -->
+      <div id="snake-pause-overlay" class="snake-overlay snake-pause-overlay" aria-hidden="true">
+        <div class="snake-pause-card" role="dialog" aria-label="萌宠贪吃蛇控制面板">
+          <div class="spc-header">
+            <div class="spc-title-group">
+              <span class="spc-title">⏸ 游戏控制面板</span>
+              <span class="spc-stats-pill">得分 <b id="spc-score">0</b> · 最高 <b id="spc-best">0</b></span>
+            </div>
+            <div class="spc-head-actions">
+              <button id="spc-resume-btn" type="button" class="snake-btn primary sm">▶ 继续 (Space)</button>
+              <button id="spc-restart-btn" type="button" class="snake-btn sm">🔄 重开</button>
+            </div>
+          </div>
+
+          <div class="spc-body">
+            <!-- Row 1: Pet Skin Selector (5 Adorable Pets) -->
+            <div class="spc-section">
+              <div class="spc-sec-label">🐾 宠物皮肤切换</div>
+              <div id="spc-skin-grid" class="spc-skin-grid"></div>
+            </div>
+
+            <!-- Row 2: Scene & Difficulty side-by-side -->
+            <div class="spc-two-col">
+              <div class="spc-section">
+                <div class="spc-sec-label">🏞️ 游戏场景切换</div>
+                <div id="spc-scene-grid" class="spc-scene-grid"></div>
+              </div>
+              <div class="spc-section">
+                <div class="spc-sec-label">⚡ 游戏难度</div>
+                <div id="spc-diff-grid" class="spc-diff-grid"></div>
+                <div id="spc-diff-desc" class="spc-diff-desc">经典障碍与道具 · 趣味平衡</div>
+              </div>
+            </div>
+
+            <!-- Row 3: Audio Mixer (Master / BGM / SFX + Mute) -->
+            <div class="spc-section spc-audio-sec">
+              <div class="spc-sec-head">
+                <span class="spc-sec-label">🎵 音乐与音效音量调整</span>
+                <button id="spc-mute-btn" type="button" class="spc-mute-btn">🔊 声音开</button>
+              </div>
+              <div class="spc-sliders">
+                <label class="spc-slider-row">
+                  <span>🎵 音乐</span>
+                  <input id="spc-bgm-vol" type="range" min="0" max="100" value="45" />
+                  <em id="spc-bgm-val">45%</em>
+                </label>
+                <label class="spc-slider-row">
+                  <span>🔔 音效</span>
+                  <input id="spc-sfx-vol" type="range" min="0" max="100" value="65" />
+                  <em id="spc-sfx-val">65%</em>
+                </label>
+                <label class="spc-slider-row">
+                  <span>🔊 总量</span>
+                  <input id="spc-master-vol" type="range" min="0" max="100" value="80" />
+                  <em id="spc-master-val">80%</em>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="spc-footer">
+            <span>🖱️ 鼠标引导方向 · <b>左键</b>脱尾炸弹(附萌宠叫声) · <b>右键/Shift</b> 加速 · <b>Space</b> 暂停/继续</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over Summary Overlay -->
+      <div id="snake-gameover-overlay" class="snake-overlay snake-gameover-overlay" aria-hidden="true">
+        <div class="snake-over-card">
+          <div id="sgo-record-badge" class="sgo-record-badge">🏆 刷新最高纪录！</div>
+          <div class="sgo-title">💫 本局结束</div>
+          <div id="sgo-reason" class="sgo-reason">哎呀，撞到障碍物啦~</div>
+          <div class="sgo-stats">
+            <div class="sgo-stat"><span>本局得分</span><b id="sgo-score">0</b></div>
+            <div class="sgo-stat"><span>最高纪录</span><b id="sgo-best">0</b></div>
+            <div class="sgo-stat"><span>最长体型</span><b id="sgo-len">12</b></div>
+            <div class="sgo-stat"><span>捕猎目标</span><b id="sgo-catches">0</b></div>
+          </div>
+          <div class="sgo-actions">
+            <button id="sgo-retry-btn" type="button" class="snake-btn primary">🔄 再来一局 (Enter)</button>
+            <button id="sgo-settings-btn" type="button" class="snake-btn">⚙️ 换皮肤/场景 (Space)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-overlay">
+        <div id="hud-state-badge" class="hud-badge">
+          <span class="dot"></span>☕ 摸鱼待机 <small>IDLE</small>
+        </div>
+        <div class="hud-hint">💡 点击互动：人物头像 / 咖啡杯 / 小黄鸭 / 机箱 / 白板 · 按 M 切萌宠贪吃蛇</div>
+        <button id="btn-exit-widget" class="pill-btn primary exit-widget-btn">↩ 返回控制台</button>
+      </div>
+
+      <!-- Hover-Only Floating Desktop Titlebar (Drag + Window Controls; top-center kept clear for session clouds) -->
+      <div class="desktop-hover-bar">
+        <div id="dt-drag" class="desktop-drag-pill" title="按住拖动悬浮窗位置">⋮⋮ DeskMate</div>
+        <div class="desktop-tool-group">
+          <button id="dt-pin" class="dt-btn active" title="切换始终置顶">📌</button>
+          <button id="dt-size" class="dt-btn" title="切换窗口尺寸 (小/中/大)">🔍</button>
+          <button id="dt-sfx" class="dt-btn active" title="音效开关">🔊</button>
+          <button id="dt-hide" class="dt-btn" title="收起为桌面悬浮启动按钮">—</button>
+          <button id="dt-quit" class="dt-btn danger" title="结束 DeskMate 进程（下次启动客户端后自动恢复）">✕</button>
+        </div>
+      </div>
+
+      <!-- Bottom-Left Dual-Mode Switcher Pill (Work Mode hover / Pet Snake paused-start-gameover; hidden during active gameplay) -->
+      <div id="desktop-mode-pill" class="desktop-mode-pill" role="tablist" aria-label="切换工作模式与萌宠贪吃蛇">
+        <button type="button" class="dm-seg active" data-app-mode="work" title="工作模式 (快捷键 M)">💼 工作</button>
+        <button type="button" class="dm-seg" data-app-mode="snake" title="萌宠贪吃蛇 (快捷键 M)">🐍 贪吃蛇</button>
+      </div>
+
+      <!-- Sleek Right-Edge Hidden Slide-Out Reusable Feature Dock -->
+      <aside id="right-dock" class="right-dock" aria-label="DeskMate 快捷侧滑抽屉">
+        <button id="right-dock-handle" class="right-dock-handle" title="展开/收起侧边抽屉">
+          <span class="handle-dot"></span>
+          <span class="handle-chevron">‹</span>
+        </button>
+        <div class="right-dock-panel">
+          <!-- Top Pinned Dual-Mode Switcher + Pin Lock -->
+          <div class="rd-mode-bar">
+            <div class="rd-mode-seg" role="tablist" aria-label="模式切换">
+              <button type="button" class="rd-mode-btn active" data-app-mode="work">💼 工作</button>
+              <button type="button" class="rd-mode-btn" data-app-mode="snake">🐍 贪吃蛇</button>
+            </div>
+            <button id="rd-lock" class="rd-lock-btn" title="固定/自动收起侧栏">📌</button>
+          </div>
+
+          <!-- Work Mode Controls -->
+          <div id="rd-work-section" class="rd-mode-section active">
+            <div class="rd-header">
+              <div class="rd-tabs" role="tablist">
+                <button class="rd-tab active" data-rd-tab="states">状态</button>
+                <button class="rd-tab" data-rd-tab="tools">工具</button>
+                <button class="rd-tab" data-rd-tab="style">装扮</button>
+              </div>
+            </div>
+
+            <!-- Tab 1: States & Physical Reactions -->
+            <div class="rd-pane active" data-rd-pane="states">
+              <div id="rd-state-list" class="rd-grid"></div>
+              <div id="rd-custom-anim-wrap" class="rd-custom-wrap" style="display:none">
+                <div class="rd-divider"><span>专属动作</span></div>
+                <div id="rd-custom-anim-list" class="rd-grid"></div>
+              </div>
+              <div id="rd-gag-wrap">
+                <div class="rd-divider"><span id="rd-gag-divider">场景互动</span></div>
+                <div id="rd-gag-list" class="rd-grid"></div>
+              </div>
+              <div id="rd-session-actions" class="rd-row-2">
+                <button id="rd-sync-btn" class="rd-action-btn primary">🔄 同步</button>
+                <button id="rd-clear-done-btn" class="rd-action-btn">🧹 清完成</button>
+              </div>
+            </div>
+
+            <!-- Tab 2: Universal Reusable Companion Tools -->
+            <div class="rd-pane" data-rd-pane="tools">
+              <div class="rd-grid">
+                <button id="rd-tool-pomo" class="rd-pill">🍅番茄钟</button>
+                <button id="rd-tool-opacity" class="rd-pill">👻透明度</button>
+                <button id="rd-tool-dnd" class="rd-pill">🔕勿扰</button>
+                <button id="rd-tool-snap" class="rd-pill">📸截屏</button>
+                <button id="rd-tool-top" class="rd-pill active">📌置顶</button>
+                <button id="rd-tool-demo" class="rd-pill">🎬演示</button>
+              </div>
+              <div id="rd-sticky-wrap">
+                <div class="rd-divider"><span>白板便签</span></div>
+                <form id="rd-sticky-form" class="rd-sticky-form">
+                  <input id="rd-sticky-input" class="rd-sticky-input" type="text" maxlength="40" placeholder="写句提醒贴白板上..." />
+                  <button type="submit" class="rd-action-btn primary">贴上</button>
+                </form>
+                <button id="rd-sticky-clear" class="rd-action-btn subtle" style="width:100%;margin-top:4px">清除便签</button>
+              </div>
+            </div>
+
+            <!-- Tab 3: Characters, Scenes & Custom Upload (No free-form prompt) -->
+            <div class="rd-pane" data-rd-pane="style">
+              <div class="rd-divider"><span>角色</span></div>
+              <div id="rd-char-list" class="rd-grid"></div>
+              <button id="rd-upload-avatar" class="rd-action-btn primary">➕ 上传头像转卡通</button>
+              <div class="rd-divider"><span>场景 (12款+)</span></div>
+              <div id="rd-scene-list" class="rd-grid"></div>
+              <button id="rd-upload-scene" class="rd-action-btn primary">🖼️ 上传背景转卡通</button>
+              <label class="rd-raw-opt"><input id="rd-raw-upload" type="checkbox" /> 无需重生成(直用原图)</label>
+              <div class="rd-row-2">
+                <button id="rd-import-pack" class="rd-action-btn subtle" title="导入 .deskmate.zip 自定义角色或场景包">📦 导入包</button>
+                <button id="rd-reopen-onboarding" class="rd-action-btn subtle">✨ 引导定制</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pet Snake Game Controls (Right Dock Quick Controls synced with Spacebar Control Panel) -->
+          <div id="rd-snake-section" class="rd-mode-section">
+            <div class="rd-row-2">
+              <button id="rd-snake-pause" type="button" class="rd-action-btn primary">⏸ 暂停面板</button>
+              <button id="rd-snake-restart" type="button" class="rd-action-btn">🔄 重开</button>
+            </div>
+
+            <div class="rd-snake-scorecard">
+              <div class="rss-row">
+                <span>🏆 最高纪录</span>
+                <b id="rd-snake-best">0</b>
+              </div>
+              <div class="rss-hint">窗口内按 <b>空格</b> 随时暂停调出控制面板</div>
+            </div>
+
+            <div class="rd-divider"><span>萌宠皮肤 (5款)</span></div>
+            <div id="rd-snake-skins" class="rd-snake-skin-grid"></div>
+
+            <div class="rd-divider"><span>游戏场景 (4款)</span></div>
+            <div id="rd-snake-scenes" class="rd-grid"></div>
+
+            <div class="rd-divider"><span>游戏难度</span></div>
+            <div id="rd-snake-diffs" class="rd-snake-diffs"></div>
+
+            <div class="rd-divider"><span>音乐与音效</span></div>
+            <div class="rd-slider-group">
+              <label class="rd-slider-row">
+                <span>音乐</span>
+                <input id="rd-snake-bgm" type="range" min="0" max="100" value="45" />
+                <em id="rd-snake-bgm-val">45%</em>
+              </label>
+              <label class="rd-slider-row">
+                <span>音效</span>
+                <input id="rd-snake-sfx" type="range" min="0" max="100" value="65" />
+                <em id="rd-snake-sfx-val">65%</em>
+              </label>
+            </div>
+
+            <div class="rd-divider"><span>窗口与快捷</span></div>
+            <div class="rd-grid">
+              <button id="rd-snake-mute" type="button" class="rd-pill active">🔊声音开</button>
+              <button id="rd-snake-opacity" type="button" class="rd-pill">👻100%</button>
+              <button id="rd-snake-snap" type="button" class="rd-pill">📸截屏</button>
+              <button id="rd-snake-top" type="button" class="rd-pill active">📌置顶</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Whisper-Quiet Frosted Glass Feedback Toast -->
+      <div id="studio-toast" class="studio-toast" role="status" aria-live="polite"></div>
+
+      <!-- Studio Glassmorphism Floating Context Menu for Session / Queued Task Clouds -->
+      <div id="session-context-menu" class="session-ctx-menu" role="menu" aria-hidden="true"></div>
+
+      <!-- Comic File-Drop / Paste Action Card -->
+      <div id="drop-action-card" class="drop-action-card">
+        <div class="drop-card-head">
+          <span id="drop-card-title">📄 收到投喂文件</span>
+          <button id="drop-btn-cancel" class="dt-btn" title="取消">✕</button>
+        </div>
+        <div id="drop-card-desc" class="drop-card-desc">选择处理方式，我会立刻开始阅读分析~</div>
+        <div class="drop-card-actions">
+          <button id="drop-btn-new" class="pill-btn primary">🆕 启动新会话分析</button>
+          <button id="drop-btn-continue" class="pill-btn">➕ 当前会话继续</button>
+        </div>
+      </div>
+
+      <!-- Apple "Hello"-Style Artistic First-Launch Onboarding Overlay (5 Steps) -->
+      <div id="onboarding-overlay" class="ob-overlay" aria-hidden="true">
+        <div class="ob-card">
+          <div class="ob-progress">
+            <span class="ob-dot active" data-step="0"></span>
+            <span class="ob-dot" data-step="1"></span>
+            <span class="ob-dot" data-step="2"></span>
+            <span class="ob-dot" data-step="3"></span>
+            <span class="ob-dot" data-step="4"></span>
+          </div>
+
+          <!-- Step 0: Apple Hello Welcome -->
+          <div class="ob-step active" data-ob-step="0">
+            <div id="ob-hello-word" class="ob-hello-word">你好</div>
+            <div class="ob-brand-sub">欢迎使用 <strong>DeskMate · 桌伴</strong></div>
+            <p class="ob-desc">开源可扩展的 AI Agent 桌面伙伴——支持 12 大动态场景 × 原创萌宠贪吃蛇双模式、模块化按需开关，以及联合本地 Agent 生成专属软萌形象与互动动画。</p>
+            <div class="ob-actions">
+              <button id="ob-start-btn" class="ob-btn primary">开始定制 →</button>
+              <button id="ob-skip-btn" class="ob-btn ghost">先跳过</button>
+            </div>
+          </div>
+
+          <!-- Step 1: Infinite-Loop Character Carousel (Last slide = Upload Image -> Agent Cartoon Stylize) -->
+          <div class="ob-step" data-ob-step="1">
+            <div class="ob-step-title">选择你的桌面伙伴</div>
+            <div class="ob-step-sub">左右循环滑动切换 · 末页上传参考图，等待 Agent 实时重绘并同步回显</div>
+            <div id="ob-char-carousel" class="ob-carousel" data-carousel="char">
+              <button type="button" class="ob-nav-arrow prev" data-dir="-1" aria-label="上一个">‹</button>
+              <div class="ob-carousel-viewport">
+                <div id="ob-char-aura" class="ob-stage-aura"></div>
+                <div id="ob-char-stage" class="ob-carousel-stage"></div>
+              </div>
+              <button type="button" class="ob-nav-arrow next" data-dir="1" aria-label="下一个">›</button>
+            </div>
+            <div class="ob-carousel-meta">
+              <div id="ob-char-dots" class="ob-carousel-dots"></div>
+              <span id="ob-char-counter" class="ob-carousel-counter">01 / 03</span>
+            </div>
+            <div id="ob-char-status" class="ob-cc-status"></div>
+            <div class="ob-actions">
+              <button class="ob-btn ghost" data-ob-nav="-1">← 上一步</button>
+              <button id="ob-char-next" class="ob-btn primary" data-ob-nav="1">下一步：选场景 →</button>
+            </div>
+          </div>
+
+          <!-- Step 2: Infinite-Loop Scene Carousel (8 Built-In + Packs + Last slide = Upload Image -> Agent Cartoon Stylize) -->
+          <div class="ob-step" data-ob-step="2">
+            <div class="ob-step-title">挑选它的专属场景</div>
+            <div class="ob-step-sub">12 款内置主题（每场景自带专属互动动画）· 末页上传参考图转卡通</div>
+            <div id="ob-scene-carousel" class="ob-carousel" data-carousel="scene">
+              <button type="button" class="ob-nav-arrow prev" data-dir="-1" aria-label="上一个">‹</button>
+              <div class="ob-carousel-viewport">
+                <div id="ob-scene-aura" class="ob-stage-aura"></div>
+                <div id="ob-scene-stage" class="ob-carousel-stage"></div>
+              </div>
+              <button type="button" class="ob-nav-arrow next" data-dir="1" aria-label="下一个">›</button>
+            </div>
+            <div class="ob-carousel-meta">
+              <div id="ob-scene-dots" class="ob-carousel-dots"></div>
+              <span id="ob-scene-counter" class="ob-carousel-counter">01 / 13</span>
+            </div>
+            <div id="ob-scene-status" class="ob-cc-status"></div>
+            <div class="ob-actions">
+              <button class="ob-btn ghost" data-ob-nav="-1">← 上一步</button>
+              <button id="ob-scene-next" class="ob-btn primary" data-ob-nav="1">下一步：选功能 →</button>
+            </div>
+          </div>
+
+          <!-- Step 3: Modular Reusable Capabilities Opt-In / Opt-Out -->
+          <div class="ob-step" data-ob-step="3">
+            <div class="ob-step-title">按需启用内置可复用功能</div>
+            <div class="ob-step-sub">你拥有完全自主权——不需要的功能可以随时取消勾选</div>
+            <div id="ob-module-grid" class="ob-module-grid"></div>
+            <div class="ob-actions">
+              <button class="ob-btn ghost" data-ob-nav="-1">← 上一步</button>
+              <button class="ob-btn primary" data-ob-nav="1">下一步：完成 →</button>
+            </div>
+          </div>
+
+          <!-- Step 4: Ready Summary -->
+          <div class="ob-step" data-ob-step="4">
+            <div class="ob-ready-badge">✨ 定制完成</div>
+            <div class="ob-step-title">你的 DeskMate 已就绪</div>
+            <div id="ob-summary-pills" class="ob-summary-pills"></div>
+            <div class="ob-tips">
+              <span>🤖 本地 Agent 按 <code>deskmate.pack/v3</code> 统一软萌无臂立绘协议生成的形象可秒级热加载，动作自然无变形</span>
+              <span>🎛️ 轻滑窗口右侧边缘，随时切换工作/萌宠贪吃蛇模式、12 大场景互动与导入导出定制包</span>
+            </div>
+            <div class="ob-actions">
+              <button class="ob-btn ghost" data-ob-nav="-1">← 再改改</button>
+              <button id="ob-finish-btn" class="ob-btn primary">🚀 开启桌伴之旅</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hidden File Pickers for Custom Avatar, Scene & Pack Zip Import -->
+      <input id="upload-avatar-input" type="file" accept="image/*" hidden />
+      <input id="upload-scene-input" type="file" accept="image/*" hidden />
+      <input id="import-pack-input" type="file" accept=".zip,application/zip" hidden />
+    </main>
+
+    <!-- Interactive Control Studio (Browser Studio Mode) -->
+    <section class="control-dock">
+      <div class="dock-row-header">
+        <div class="dock-title">🎛️ Agent 状态切换台（快捷键 1~9, 0, -, =, ` · 按 M 切换萌宠贪吃蛇 · D 切换勿扰）</div>
+        <div class="dock-tip">所有动作、表情、灯光、白板、屏幕与窗外天气均在 12 大场景与多款角色间无缝复用</div>
+      </div>
+
+      <div id="state-grid" class="state-grid"></div>
+
+      <div class="interactive-bar">
+        <form id="msg-form" class="msg-form">
+          <input
+            id="msg-input"
+            class="msg-input"
+            type="text"
+            maxlength="60"
+            placeholder="输入自定义气泡台词，例如：正在帮老大改第 8 版 PPT..."
+          />
+          <button type="submit" class="pill-btn primary">💬 发送台词</button>
+        </form>
+
+        <div class="gag-group">
+          <button type="button" class="pill-btn primary" id="btn-demo-sessions">🔄 同步真实会话</button>
+          <button type="button" class="pill-btn" data-reaction="duck">🦆 拍小黄鸭</button>
+          <button type="button" class="pill-btn" data-reaction="kick_rack">🥾 踹机箱</button>
+          <button type="button" class="pill-btn" data-reaction="ramen">🍜 投喂泡面</button>
+          <button type="button" class="pill-btn" data-reaction="dance">💃 摸鱼蹦迪</button>
+          <button type="button" class="pill-btn" id="btn-pomodoro">🍅 番茄钟</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Unified State API Documentation Modal -->
+  <div id="api-modal" class="api-modal">
+    <div class="api-card">
+      <div class="api-header">
+        <h2>🔌 DeskMate 统一开放接口（HTTP / SSE / MCP）</h2>
+        <button id="btn-api-close" class="pill-btn">✕ 关闭</button>
+      </div>
+      <p class="api-note">
+        DeskMate 已内置完整本地 HTTP + SSE Hub 与 MCP Server，原生深度适配 Antigravity 实时工作状态、多会话云朵、Sidecar 直启与定制包热加载。
+      </p>
+      <pre>// 1. 切换状态 / 工具自动映射
+POST http://127.0.0.1:17890/api/state  {"state":"coding","message":"正在重构引擎..."}
+POST http://127.0.0.1:17890/api/tool   {"toolName":"read_file","args":{"Path":"app.py"}}
+
+// 2. 切换角色 / 场景 / 萌宠贪吃蛇模式 / 白板便签 / 勿扰模式
+POST http://127.0.0.1:17890/api/config {"character":"pixel-bot","scene":"cyber-tokyo","appMode":"snake","snakeSkin":"red_panda"}
+
+// 3. 窗口控制与快照
+POST http://127.0.0.1:17890/api/window/opacity {}
+POST http://127.0.0.1:17890/api/sessions/clear_completed {}</pre>
+    </div>
+  </div>
+
+  <script src="js/head-asset.js"></script>
+  <script src="js/sfx.js"></script>
+  <script src="js/states.js"></script>
+  <script src="js/scene-backbones.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/snake-audio.js"></script>
+  <script src="js/pet-snake.js"></script>
+  <script src="js/api.js"></script>
+</body>
+</html>

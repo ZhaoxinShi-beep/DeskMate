@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "deskmate": {
+      "command": "python",
+      "args": [
+        "${PLUGIN_ROOT}/server/mcp_server.py"
+      ],
+      "env": {
+        "DESKMATE_HOST": "127.0.0.1",
+        "DESKMATE_PORT": "17890",
+        "DESKMATE_PLATFORM": "antigravity"
+      }
+    }
+  }
+}

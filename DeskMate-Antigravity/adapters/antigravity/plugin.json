@@ -1,0 +1,15 @@
+{
+  "name": "deskmate",
+  "displayName": "DeskMate · 桌伴",
+  "version": "3.4.0",
+  "description": "开源 AI Agent 悬浮桌面伙伴：支持工作模式 × 原创萌宠贪吃蛇双模式（5 款软萌猫/狗/兔/小熊猫/大熊猫皮肤、4 大互动场景、障碍物/属性道具/魔法道具/追逐目标、原创音乐音效与空格暂停控制面板）、12 大动态场景、通用番茄钟、.zip 定制包分享与 deskmate.pack/v3 统一软萌手臂骨骼定制。",
+  "logo": "assets/logo.png",
+  "author": {
+    "name": "Zhaoxin Shi (@ZhaoxinShi-beep)"
+  },
+  "suggestedPrompts": [
+    "帮我切换桌伴为复古像素机 + 赛博东京场景，并贴一张白板便签「今晚发版」",
+    "查看用户拖给桌伴的文件并帮我阅读分析核心逻辑",
+    "切换桌伴到萌宠贪吃蛇模式，我想用小熊猫皮肤玩一局放松一下！"
+  ]
+}

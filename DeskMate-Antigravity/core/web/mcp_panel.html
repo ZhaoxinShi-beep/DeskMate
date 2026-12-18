@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeskMate · 桌伴侧边栏</title>
+  <style>
+    :root {
+      --bg: var(--color-background-primary, #f7f1e6);
+      --bg-card: var(--color-background-secondary, #fffbf4);
+      --ink: var(--color-text-primary, #1f1b18);
+      --muted: var(--color-text-secondary, #64748b);
+      --border: var(--color-border-primary, rgba(31, 27, 24, 0.16));
+      --accent: #4f46e5;
+      --accent-soft: rgba(79, 70, 229, 0.12);
+      --font: var(--font-sans, "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif);
+    }
+    [data-theme="dark"] {
+      --bg: var(--color-background-primary, #17171a);
+      --bg-card: var(--color-background-secondary, #232329);
+      --ink: var(--color-text-primary, #f4f4f5);
+      --muted: var(--color-text-secondary, #a1a1aa);
+      --border: var(--color-border-primary, rgba(255, 255, 255, 0.14));
+      --accent-soft: rgba(129, 140, 248, 0.2);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      min-height: 360px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+      overflow: hidden;
+    }
+    .panel-root {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 10px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .panel-brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      flex-shrink: 0;
+    }
+    .live-dot.offline { background: #f59e0b; }
+    .bar-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .mini-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .mini-btn:hover { background: var(--accent-soft); }
+    .mini-btn:active { transform: scale(0.96); }
+    .mini-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .stage-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 240px;
+      background: #eadccb;
+    }
+    #live-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: #eadccb;
+    }
+    .fallback-deck {
+      display: none;
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      gap: 10px;
+      flex-direction: column;
+    }
+    .panel-root.fallback-mode .stage-wrap { display: none; }
+    .panel-root.fallback-mode .fallback-deck { display: flex; }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .status-banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .status-msg {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .btn-grid.cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      border-radius: 9px;
+      padding: 6px 5px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chip:hover { background: var(--accent-soft); }
+    .chip.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .toast {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 40;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="panel-root" class="panel-root">
+    <header class="panel-bar">
+      <div class="panel-brand">
+        <span id="live-dot" class="live-dot"></span>
+        <span>DeskMate · 桌伴</span>
+      </div>
+      <div class="bar-actions">
+        <button id="btn-mode-work" class="mini-btn active" type="button">💼 工作</button>
+        <button id="btn-mode-snake" class="mini-btn" type="button">🐍 贪吃蛇</button>
+        <button id="btn-toggle-view" class="mini-btn" type="button" title="切换实时画布 / 快捷控制台">🎛️</button>
+        <button id="btn-expand" class="mini-btn" type="button" title="全屏 / 展开视图">⛶</button>
+      </div>
+    </header>
+
+    <div class="stage-wrap">
+      <iframe
+        id="live-frame"
+        title="DeskMate Live Stage"
+        allow="clipboard-write; autoplay"
+      ></iframe>
+    </div>
+
+    <div class="fallback-deck" id="fallback-deck">
+      <div class="card">
+        <div class="card-title">
+          <span>实时状态</span>
+          <button id="btn-refresh" class="mini-btn" type="button">🔄 刷新</button>
+        </div>
+        <div class="status-banner" id="fb-state">☕ 摸鱼待机 (idle)</div>
+        <div class="status-msg" id="fb-msg">DeskMate 本地伙伴已连接，随时可在对话侧边栏切换状态、场景或萌宠贪吃蛇模式。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>工作状态</span></div>
+        <div class="btn-grid" id="fb-states"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>快捷互动 & 收件箱</span></div>
+        <div class="btn-grid cols-2">
+          <button class="chip" data-react="coffee">☕ 喝续命咖啡</button>
+          <button class="chip" data-react="duck">🦆 拍小黄鸭</button>
+          <button class="chip" data-react="kick_rack">🥾 踹 GPU 机箱</button>
+          <button class="chip" data-react="ramen">🍜 投喂泡面</button>
+          <button class="chip" id="btn-inbox-trigger">📥 处理拖入文件/定制</button>
+          <button class="chip" id="btn-pop-desktop">🪟 唤起独立悬浮窗</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>12 大动态场景</span></div>
+        <div class="btn-grid" id="fb-scenes"></div>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function () {
+      const HUB_ORIGIN = '__DESKMATE_HUB_URL__'.startsWith('http')
+        ? '__DESKMATE_HUB_URL__'
+        : 'http://127.0.0.1:17890';
+
+      const STATES = [
+        ['idle', '☕ 待机'], ['listening', '👂 听讲'], ['thinking', '💡 思考'],
+        ['searching', '🔍 检索'], ['reading', '📖 研读'], ['coding', '⌨️ 敲码'],
+        ['debugging', '🛠️ 修Bug'], ['running', '⚡ 执行'], ['speaking', '📢 汇报'],
+        ['waiting', '🔔 待批准'], ['success', '🎉 完成'], ['error', '🚨 报警'],
+        ['sleeping', '💤 休眠']
+      ];
+      const STATE_LABELS = Object.fromEntries(STATES);
+      const SCENES = [
+        ['ai-lab', '🔬 实验室'], ['cozy-dorm', '🌙 宿舍'], ['cyber-tokyo', '🌆 东京'],
+        ['zen-cafe', '☕ 咖啡馆'], ['space-station', '🚀 空间站'], ['bamboo-study', '🎋 竹林'],
+        ['pixel-arcade', '🕹️ 街机'], ['sunlit-garden', '🌿 温室'], ['magic-study', '🪄 魔法'],
+        ['starry-camp', '🏕️ 露营'], ['snow-onsen', '❄️ 温泉'], ['cat-cafe', '🐾 猫咖']
+      ];
+
+      const rootEl = document.getElementById('panel-root');
+      const frameEl = document.getElementById('live-frame');
+      const liveDot = document.getElementById('live-dot');
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+      let rpcSeq = 1;
+      const pendingRpc = new Map();
+      let hostConnected = false;
+      let isFullscreen = false;
+
+      function showToast(txt) {
+        toastEl.textContent = txt;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      function applyTheme(theme) {
+        if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        else if (theme === 'light') document.documentElement.removeAttribute('data-theme');
+      }
+
+      function applyHostVariables(vars) {
+        if (!vars || typeof vars !== 'object') return;
+        const style = document.documentElement.style;
+        Object.keys(vars).forEach((k) => {
+          if (k.startsWith('--')) style.setProperty(k, String(vars[k]));
+        });
+      }
+
+      // Standard MCP Apps SEP-1865 postMessage JSON-RPC bridge
+      function rpcRequest(method, params) {
+        return new Promise((resolve, reject) => {
+          const id = rpcSeq++;
+          const timer = setTimeout(() => {
+            pendingRpc.delete(id);
+            reject(new Error('rpc timeout'));
+          }, 8000);
+          pendingRpc.set(id, { resolve, reject, timer });
+          try {
+            window.parent.postMessage({ jsonrpc: '2.0', id, method, params: params || {} }, '*');
+          } catch (err) {
+            clearTimeout(timer);
+            pendingRpc.delete(id);
+            reject(err);
+          }
+        });
+      }
+
+      function rpcNotify(method, params) {
+        try {
+          window.parent.postMessage({ jsonrpc: '2.0', method, params: params || {} }, '*');
+        } catch (_) {}
+      }
+
+      let currentMode = 'work';
+
+      window.addEventListener('message', (ev) => {
+        const msg = ev.data;
+        if (!msg || typeof msg !== 'object') return;
+
+        // Only accept stage events emitted by our own trusted DeskMate embed iframe
+        if (ev.source === frameEl.contentWindow && ev.origin === HUB_ORIGIN) {
+          if (msg.type === 'DESKMATE_SEND_HOST_MESSAGE' && msg.text) {
+            sendMessageToHostConversation(String(msg.text));
+            return;
+          }
+          if (msg.type === 'DESKMATE_MODE_CHANGED' && msg.appMode) {
+            syncModeButtons(String(msg.appMode));
+            return;
+          }
+        }
+
+        if (ev.source === window.parent && msg.jsonrpc === '2.0') {
+          if (msg.id !== undefined && msg.method === 'ping') {
+            try { window.parent.postMessage({ jsonrpc: '2.0', id: msg.id, result: {} }, '*'); } catch (_) {}
+            return;
+          }
+          if (msg.id !== undefined && pendingRpc.has(msg.id)) {
+            const entry = pendingRpc.get(msg.id);
+            pendingRpc.delete(msg.id);
+            clearTimeout(entry.timer);
+            if (msg.error) entry.reject(msg.error);
+            else entry.resolve(msg.result);
+            return;
+          }
+          if (msg.method === 'ui/notifications/host-context-changed' && msg.params) {
+            if (msg.params.theme) applyTheme(msg.params.theme);
+            if (msg.params.styles && msg.params.styles.variables) {
+              applyHostVariables(msg.params.styles.variables);
+            }
+          } else if (msg.method === 'ui/notifications/tool-input' && msg.params && msg.params.arguments) {
+            if (msg.params.arguments.appMode) syncModeButtons(msg.params.arguments.appMode);
+          } else if (msg.method === 'ui/notifications/tool-result' && msg.params) {
+            hydrateFromToolResult(msg.params);
+          }
+        }
+      });
+
+      async function initHostBridge() {
+        // Standard MCP Apps SEP-1865 handshake (Antigravity side pane)
+        if (window.parent && window.parent !== window) {
+          try {
+            const res = await rpcRequest('ui/initialize', {
+              appInfo: { name: 'DeskMate', version: '3.4.0' },
+              appCapabilities: {},
+              protocolVersion: '2026-01-26'
+            });
+            hostConnected = true;
+            if (res && res.hostContext) {
+              if (res.hostContext.theme) applyTheme(res.hostContext.theme);
+              if (res.hostContext.styles && res.hostContext.styles.variables) {
+                applyHostVariables(res.hostContext.styles.variables);
+              }
+            }
+            rpcNotify('ui/notifications/initialized', {});
+            rpcNotify('ui/notifications/size-changed', { height: 420 });
+          } catch (_) {
+            hostConnected = false;
+          }
+        }
+      }
+
+      async function fetchHubJson(path, opts) {
+        const resp = await fetch(`${HUB_ORIGIN}${path}`, opts);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        return resp.json();
+      }
+
+      async function callTool(name, args) {
+        if (hostConnected) {
+          return await rpcRequest('tools/call', { name, arguments: args || {} });
+        }
+        // Direct Hub HTTP fallback if opened standalone
+        if (name === 'avatar_set_state') {
+          return fetchHubJson('/api/state', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(args || {})
+          });
+        }
+        if (name === 'avatar_configure') {
+          return fetchHubJson('/api/config', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(args || {})
+          });
+        }
+        if (name === 'avatar_react') {
+          return fetchHubJson('/api/reaction', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(args || {})
+          });
+        }
+        if (name === 'avatar_get_state') {
+          return fetchHubJson('/api/state');
+        }
+        return null;
+      }
+
+      async function sendMessageToHostConversation(text) {
+        try {
+          if (hostConnected) {
+            await rpcRequest('ui/message', {
+              role: 'user',
+              content: [{ type: 'text', text }]
+            });
+            showToast('🚀 已直接发往当前 Antigravity 对话！');
+            return true;
+          }
+        } catch (_) {}
+        showToast('📥 任务已就绪，请在对话中发送任意消息触发');
+        return false;
+      }
+
+      function hydrateFromToolResult(res) {
+        const sc = (res && res.structuredContent) || res || {};
+        if (sc.state) {
+          document.getElementById('fb-state').textContent = `状态：${sc.state}`;
+        }
+        if (sc.message) {
+          document.getElementById('fb-msg').textContent = sc.message;
+        }
+        if (sc.appMode) {
+          syncModeButtons(sc.appMode);
+        }
+      }
+
+      function syncModeButtons(mode) {
+        currentMode = mode === 'snake' ? 'snake' : 'work';
+        document.getElementById('btn-mode-work').classList.toggle('active', currentMode !== 'snake');
+        document.getElementById('btn-mode-snake').classList.toggle('active', currentMode === 'snake');
+      }
+
+      function highlightFallbackState(stateId) {
+        document.querySelectorAll('#fb-states .chip').forEach((el) => {
+          el.classList.toggle('active', el.dataset.state === stateId);
+        });
+      }
+
+      async function refreshFallbackState() {
+        try {
+          const res = await callTool('avatar_get_state', {});
+          let snap = (res && res.structuredContent) || null;
+          if (!snap) {
+            const txt = res && res.content && res.content[0] && res.content[0].text;
+            if (typeof txt === 'string' && txt.trim().startsWith('{')) {
+              try { snap = JSON.parse(txt); } catch (_) { snap = null; }
+            }
+          }
+          if (!snap && res && typeof res === 'object' && res.state) {
+            snap = res;
+          }
+          if (snap && snap.state) {
+            const lbl = STATE_LABELS[snap.state] || snap.state;
+            document.getElementById('fb-state').textContent = `${lbl} (${snap.state})`;
+            document.getElementById('fb-msg').textContent = snap.message || 'DeskMate 运行中';
+            highlightFallbackState(snap.state);
+            if (snap.appMode) syncModeButtons(snap.appMode);
+            liveDot.classList.remove('offline');
+          }
+        } catch (_) {
+          liveDot.classList.add('offline');
+        }
+      }
+
+      // Build fallback interactive buttons
+      const statesWrap = document.getElementById('fb-states');
+      STATES.forEach(([id, lbl]) => {
+        const b = document.createElement('button');
+        b.className = 'chip';
+        b.dataset.state = id;
+        b.textContent = lbl;
+        b.addEventListener('click', async () => {
+          try {
+            await callTool('avatar_set_state', { state: id });
+            highlightFallbackState(id);
+            showToast(`已切换：${lbl}`);
+            refreshFallbackState();
+          } catch (_) {
+            showToast('⚠️ 状态切换失败，请检查 DeskMate 服务');
+          }
+        });
+        statesWrap.appendChild(b);
+      });
+
+      const scenesWrap = document.getElementById('fb-scenes');
+      SCENES.forEach(([id, lbl]) => {
+        const b = document.createElement('button');
+        b.className = 'chip';
+        b.dataset.scene = id;
+        b.textContent = lbl;
+        b.addEventListener('click', async () => {
+          try {
+            await callTool('avatar_configure', { scene: id });
+            showToast(`已切换场景：${lbl}`);
+          } catch (_) {
+            showToast('⚠️ 场景切换失败，请检查 DeskMate 服务');
+          }
+        });
+        scenesWrap.appendChild(b);
+      });
+
+      document.querySelectorAll('[data-react]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            await callTool('avatar_react', { reaction: btn.dataset.react });
+            showToast(`触发互动：${btn.textContent}`);
+          } catch (_) {
+            showToast('⚠️ 互动触发失败，请检查 DeskMate 服务');
+          }
+        });
+      });
+
+      document.getElementById('btn-mode-work').addEventListener('click', async () => {
+        const prev = currentMode;
+        syncModeButtons('work');
+        try {
+          await callTool('avatar_configure', { appMode: 'work' });
+          showToast('💼 已切换工作模式');
+        } catch (_) {
+          syncModeButtons(prev);
+          showToast('⚠️ 切换工作模式失败');
+        }
+      });
+
+      document.getElementById('btn-mode-snake').addEventListener('click', async () => {
+        const prev = currentMode;
+        syncModeButtons('snake');
+        try {
+          await callTool('avatar_configure', { appMode: 'snake' });
+          showToast('🐍 已切换萌宠贪吃蛇模式');
+        } catch (_) {
+          syncModeButtons(prev);
+          showToast('⚠️ 切换贪吃蛇模式失败');
+        }
+      });
+
+      const toggleViewBtn = document.getElementById('btn-toggle-view');
+      function setFallbackMode(on) {
+        rootEl.classList.toggle('fallback-mode', !!on);
+        toggleViewBtn.classList.toggle('active', !!on);
+        if (on) refreshFallbackState();
+      }
+
+      toggleViewBtn.addEventListener('click', () => {
+        setFallbackMode(!rootEl.classList.contains('fallback-mode'));
+      });
+
+      document.getElementById('btn-expand').addEventListener('click', async () => {
+        isFullscreen = !isFullscreen;
+        if (window.openai && typeof window.openai.requestDisplayMode === 'function') {
+          try {
+            await window.openai.requestDisplayMode({ mode: isFullscreen ? 'fullscreen' : 'inline' });
+            return;
+          } catch (_) {}
+        }
+        try {
+          const resp = await fetch(`${HUB_ORIGIN}/api/window/show`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+          });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          showToast('🪟 已唤起桌面悬浮窗');
+        } catch (_) {
+          showToast('请确认 DeskMate 本地服务已启动');
+        }
+      });
+
+      document.getElementById('btn-refresh').addEventListener('click', refreshFallbackState);
+      document.getElementById('btn-inbox-trigger').addEventListener('click', () => {
+        sendMessageToHostConversation('请立即调用 deskmate 的 avatar_poll_inbox(clear=true) 读取我刚刚发给桌伴的文件或自定义任务并直接执行！');
+      });
+      document.getElementById('btn-pop-desktop').addEventListener('click', async () => {
+        try {
+          const resp = await fetch(`${HUB_ORIGIN}/api/window/show`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+          });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          showToast('🪟 已在桌面展开悬浮窗');
+        } catch (_) {
+          showToast('请确认 DeskMate 本地服务已启动');
+        }
+      });
+
+      frameEl.addEventListener('error', () => {
+        liveDot.classList.add('offline');
+        setFallbackMode(true);
+      });
+
+      // Probe local Hub first: if reachable, show full 60fps interactive DeskMate embed stage!
+      // Otherwise seamlessly activate the pure MCP-tool fallback panel (zero broken iframe!).
+      async function boot() {
+        await initHostBridge();
+        let hubOk = false;
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 1100);
+          const resp = await fetch(`${HUB_ORIGIN}/api/health`, { signal: ctrl.signal });
+          clearTimeout(t);
+          hubOk = resp.ok;
+          if (hubOk) {
+            try {
+              const data = await resp.json();
+              if (data && data.appMode) syncModeButtons(data.appMode);
+            } catch (_) {}
+          }
+        } catch (_) {
+          hubOk = false;
+        }
+
+        if (hubOk) {
+          frameEl.src = `${HUB_ORIGIN}/index.html?embed=1&host=mcp-panel&v=${Date.now()}`;
+          liveDot.classList.remove('offline');
+        } else {
+          liveDot.classList.add('offline');
+          setFallbackMode(true);
+        }
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

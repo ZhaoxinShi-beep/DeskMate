@@ -1,0 +1,20 @@
+{
+  "display_name": "DeskMate 直启会话桥接",
+  "description": "随 Antigravity 自动启动并保活本地会话桥接，让 DeskMate 上传头像/背景或拖入文件时直接拉起新的 Agent 会话（不排队），并在生成生效后自动清理临时会话。",
+  "command": "python",
+  "args": [
+    "sidecar_bridge.py"
+  ],
+  "restart_policy": "always",
+  "agent_permissions": {
+    "access_grants": [
+      "mcp(deskmate_deskmate/deskmate_get_pack_protocol)",
+      "mcp(deskmate_deskmate/deskmate_install_pack)",
+      "mcp(deskmate_deskmate/avatar_configure)",
+      "mcp(deskmate_deskmate/avatar_set_state)",
+      "mcp(deskmate_deskmate/avatar_say)",
+      "mcp(deskmate_deskmate/avatar_react)",
+      "mcp(deskmate_deskmate/avatar_get_state)"
+    ]
+  }
+}

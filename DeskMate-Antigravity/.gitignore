@@ -1,0 +1,26 @@
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+venv/
+.venv/
+
+# Build & packaging artifacts
+build/
+dist/
+*.spec
+*.log
+*.tmp
+*.bak
+*.deskmate.zip
+
+# Local secrets & environment files
+.env
+.env.*
+
+# Local OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

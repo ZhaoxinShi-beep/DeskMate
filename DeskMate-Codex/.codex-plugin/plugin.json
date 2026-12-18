@@ -1,0 +1,41 @@
+{
+  "name": "deskmate",
+  "version": "3.4.0",
+  "description": "开源 AI Agent 悬浮桌面伙伴（Windows 已实测；Linux / macOS 测试中）：支持 ChatGPT Desktop 原生侧边栏与对话面板（MCP Apps）、工作模式 × 原创萌宠贪吃蛇双模式、12 大动态场景、点击气泡云朵直跳对应会话、拖拽文件直启新会话与 deskmate.pack/v3 统一软萌图生卡通定制。",
+  "author": {
+    "name": "Zhaoxin Shi (@ZhaoxinShi-beep)"
+  },
+  "keywords": [
+    "deskmate",
+    "desktop-companion",
+    "avatar",
+    "pet-snake",
+    "mcp",
+    "hooks",
+    "productivity"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "DeskMate · 桌伴",
+    "shortDescription": "会实时反应工作状态、能拖拽投喂文件、也能随时切原创萌宠贪吃蛇放松的 AI 桌面伙伴（Windows 已实测；Linux / macOS 测试中）",
+    "longDescription": "DeskMate 为 ChatGPT Desktop / Codex 提供完整的独立悬浮桌面伙伴：通过生命周期 Hooks + 会话监听实时驱动 13 种卡通工作状态与多会话进度云朵；支持拖入文件一键交由 Agent 分析；随时切换 12 款动态场景或原创萌宠贪吃蛇（5 款软萌宠物皮肤、4 大场景、障碍物/属性道具/魔法道具/追逐目标、原创 Web Audio 音乐音效与空格控制面板）；支持上传参考图按 deskmate.pack/v3 统一软萌手臂骨骼协议定制专属卡通伙伴并一键热加载。",
+    "developerName": "Zhaoxin Shi (@ZhaoxinShi-beep)",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "brandColor": "#4F46E5",
+    "composerIcon": "./core/assets/logo.png",
+    "logo": "./core/assets/logo.png",
+    "screenshots": [],
+    "defaultPrompt": [
+      "帮我把桌伴切换为复古像素机 + 赛博东京场景，并在白板上贴一条「今晚发版」",
+      "看看我刚刚拖给桌伴的文件并帮我分析核心逻辑",
+      "切换桌伴到萌宠贪吃蛇模式，我想用小熊猫皮肤玩一局放松一下！"
+    ]
+  }
+}

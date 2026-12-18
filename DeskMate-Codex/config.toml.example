@@ -1,0 +1,17 @@
+# 本文件仅供参考！运行 install.ps1（Windows）或 install.sh（Linux/macOS）时会自动无 BOM 初始化全部配置，用户无需手动修改。
+
+[features]
+hooks = true
+
+[mcp_servers.deskmate]
+command = "python3"
+args = ["/home/<你的用户名>/.deskmate/runtime/server/mcp_server.py"]
+startup_timeout_sec = 10
+tool_timeout_sec = 120
+
+[mcp_servers.deskmate.env]
+DESKMATE_HOST = "127.0.0.1"
+DESKMATE_PORT = "17891"
+DESKMATE_PLATFORM = "codex"
+# 以下可选字段：安装脚本探测到桌面端内置引擎会自动写入，无需手填（图生卡通统一使用 ChatGPT Desktop 内置 image_gen，无需 OPENAI_API_KEY）
+# CODEX_CLI_PATH = "..."

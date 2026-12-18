@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "deskmate",
+  "version": "3.4.0",
+  "description": "AI desktop companion & native MCP App sidebar/panel for ChatGPT Desktop & OpenAI Codex (Windows tested; Linux & macOS experimental): real-time work states, click-cloud session switching, direct deep-link file-drop & avatar customization (deskmate.pack/v3), 12 scenes, and original Pet Snake mini-game mode.",
+  "author": {
+    "name": "Zhaoxin Shi (@ZhaoxinShi-beep)"
+  },
+  "skills": "./skills/",
+  "mcp_servers": "./.mcp.json",
+  "hooks": "./hooks/hooks.json",
+  "extensions": {
+    "com.openai": {
+      "presentation": {
+        "title": "DeskMate · 桌伴",
+        "subtitle": "AI Agent 悬浮桌面伙伴 × 原创萌宠贪吃蛇双模式（Windows 已实测；Linux / macOS 测试中）",
+        "icon": "./core/assets/logo.png",
+        "category": "Productivity"
+      },
+      "mcp_servers": "./.mcp.json"
+    }
+  }
+}
